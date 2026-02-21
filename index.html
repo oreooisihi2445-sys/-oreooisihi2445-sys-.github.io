@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>れおAI タイピング</title>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a12;
+    --surface: #13131f;
+    --card: #1a1a2e;
+    --primary: #7c3aed;
+    --accent: #f472b6;
+    --cyan: #22d3ee;
+    --yellow: #fbbf24;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --correct: #34d399;
+    --wrong: #f87171;
+  }
+
+- { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+background: var(–bg);
+color: var(–text);
+font-family: ‘M PLUS Rounded 1c’, sans-serif;
+min-height: 100vh;
+display: flex;
+flex-direction: column;
+align-items: center;
+overflow-x: hidden;
+position: relative;
+}
+
+/* Background grid */
+body::before {
+content: ‘’;
+position: fixed;
+inset: 0;
+background-image:
+linear-gradient(rgba(124,58,237,0.05) 1px, transparent 1px),
+linear-gradient(90deg, rgba(124,58,237,0.05) 1px, transparent 1px);
+background-size: 40px 40px;
+pointer-events: none;
+}
+
+/* Glowing orbs */
+.orb {
+position: fixed;
+border-radius: 50%;
+filter: blur(80px);
+pointer-events: none;
+opacity: 0.3;
+}
+.orb1 { width: 400px; height: 400px; background: var(–primary); top: -100px; left: -100px; }
+.orb2 { width: 300px; height: 300px; background: var(–accent); bottom: -50px; right: -50px; }
+.orb3 { width: 200px; height: 200px; background: var(–cyan); top: 50%; left: 50%; transform: translate(-50%,-50%); opacity: 0.15; }
+
+header {
+margin-top: 32px;
+text-align: center;
+position: relative;
+z-index: 1;
+}
+
+.logo {
+font-family: ‘Dela Gothic One’, sans-serif;
+font-size: clamp(2rem, 5vw, 3.5rem);
+background: linear-gradient(135deg, var(–cyan), var(–primary), var(–accent));
+-webkit-background-clip: text;
+-webkit-text-fill-color: transparent;
+background-clip: text;
+letter-spacing: -1px;
+animation: shimmer 3s infinite linear;
+background-size: 200%;
+}
+
+@keyframes shimmer {
+0% { background-position: 0% 50%; }
+100% { background-position: 200% 50%; }
+}
+
+.subtitle {
+color: var(–muted);
+font-size: 0.85rem;
+margin-top: 4px;
+letter-spacing: 3px;
+text-transform: uppercase;
+}
+
+/* Stats bar */
+.stats {
+display: flex;
+gap: 24px;
+margin-top: 24px;
+position: relative;
+z-index: 1;
+}
+
+.stat-box {
+background: var(–card);
+border: 1px solid rgba(124,58,237,0.3);
+border-radius: 12px;
+padding: 10px 20px;
+text-align: center;
+min-width: 90px;
+}
+
+.stat-label {
+font-size: 0.65rem;
+text-transform: uppercase;
+letter-spacing: 2px;
+color: var(–muted);
+}
+
+.stat-value {
+font-family: ‘Dela Gothic One’, sans-serif;
+font-size: 1.6rem;
+line-height: 1.1;
+}
+
+#timer-val { color: var(–cyan); }
+#score-val { color: var(–yellow); }
+#miss-val { color: var(–wrong); }
+#wpm-val { color: var(–accent); }
+
+/* Main game area */
+.game-area {
+margin-top: 32px;
+width: min(700px, 95vw);
+position: relative;
+z-index: 1;
+}
+
+.word-card {
+background: var(–card);
+border: 1px solid rgba(124,58,237,0.3);
+border-radius: 20px;
+padding: 32px;
+box-shadow: 0 0 40px rgba(124,58,237,0.1);
+position: relative;
+overflow: hidden;
+}
+
+.word-card::before {
+content: ‘’;
+position: absolute;
+top: 0; left: 0; right: 0;
+height: 2px;
+background: linear-gradient(90deg, var(–primary), var(–accent), var(–cyan));
+background-size: 200%;
+animation: borderFlow 2s linear infinite;
+}
+
+@keyframes borderFlow {
+0% { background-position: 0% 50%; }
+100% { background-position: 200% 50%; }
+}
+
+.japanese-word {
+font-size: clamp(2rem, 6vw, 3.2rem);
+font-weight: 700;
+text-align: center;
+margin-bottom: 8px;
+letter-spacing: 4px;
+min-height: 60px;
+display: flex;
+align-items: center;
+justify-content: center;
+}
+
+.romaji-hint {
+text-align: center;
+color: var(–muted);
+font-size: 1rem;
+margin-bottom: 20px;
+letter-spacing: 2px;
+min-height: 24px;
+}
+
+/* Typing display */
+.typing-display {
+background: var(–bg);
+border: 1px solid rgba(255,255,255,0.08);
+border-radius: 12px;
+padding: 16px 24px;
+font-size: 1.6rem;
+letter-spacing: 4px;
+text-align: center;
+min-height: 64px;
+display: flex;
+align-items: center;
+justify-content: center;
+font-family: ‘Dela Gothic One’, sans-serif;
+flex-wrap: wrap;
+gap: 2px;
+}
+
+.char {
+display: inline-block;
+transition: color 0.05s;
+}
+.char.correct { color: var(–correct); }
+.char.wrong { color: var(–wrong); background: rgba(248,113,113,0.2); border-radius: 3px; }
+.char.pending { color: var(–muted); }
+.char.cursor {
+border-bottom: 2px solid var(–cyan);
+animation: blink 0.8s infinite;
+}
+
+@keyframes blink {
+0%, 100% { border-color: var(–cyan); }
+50% { border-color: transparent; }
+}
+
+/* Input */
+#type-input {
+position: absolute;
+opacity: 0;
+pointer-events: none;
+}
+
+/* Progress bar */
+.progress-bar {
+height: 4px;
+background: rgba(255,255,255,0.05);
+border-radius: 2px;
+margin-top: 16px;
+overflow: hidden;
+}
+
+.progress-fill {
+height: 100%;
+background: linear-gradient(90deg, var(–primary), var(–accent));
+border-radius: 2px;
+transition: width 0.3s ease;
+width: 0%;
+}
+
+/* Screen overlays */
+.screen {
+position: fixed;
+inset: 0;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+z-index: 100;
+background: rgba(10,10,18,0.95);
+backdrop-filter: blur(10px);
+}
+
+.screen.hidden { display: none; }
+
+.screen-card {
+background: var(–card);
+border: 1px solid rgba(124,58,237,0.4);
+border-radius: 24px;
+padding: 48px;
+text-align: center;
+max-width: 480px;
+width: 90%;
+box-shadow: 0 0 60px rgba(124,58,237,0.2);
+animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes popIn {
+from { transform: scale(0.8); opacity: 0; }
+to { transform: scale(1); opacity: 1; }
+}
+
+.screen-title {
+font-family: ‘Dela Gothic One’, sans-serif;
+font-size: 2.5rem;
+background: linear-gradient(135deg, var(–cyan), var(–accent));
+-webkit-background-clip: text;
+-webkit-text-fill-color: transparent;
+background-clip: text;
+margin-bottom: 8px;
+}
+
+.screen-desc {
+color: var(–muted);
+margin-bottom: 32px;
+font-size: 0.9rem;
+line-height: 1.6;
+}
+
+/* Difficulty selector */
+.diff-grid {
+display: grid;
+grid-template-columns: repeat(3, 1fr);
+gap: 12px;
+margin-bottom: 24px;
+}
+
+.diff-btn {
+background: var(–surface);
+border: 1px solid rgba(255,255,255,0.1);
+border-radius: 12px;
+padding: 14px 8px;
+cursor: pointer;
+color: var(–text);
+font-family: ‘M PLUS Rounded 1c’, sans-serif;
+font-size: 0.8rem;
+transition: all 0.2s;
+font-weight: 700;
+}
+
+.diff-btn:hover, .diff-btn.active {
+border-color: var(–primary);
+background: rgba(124,58,237,0.2);
+box-shadow: 0 0 20px rgba(124,58,237,0.3);
+transform: translateY(-2px);
+}
+
+.diff-icon { font-size: 1.5rem; display: block; margin-bottom: 4px; }
+
+/* Start button */
+.btn-primary {
+background: linear-gradient(135deg, var(–primary), var(–accent));
+border: none;
+border-radius: 14px;
+padding: 16px 48px;
+font-family: ‘Dela Gothic One’, sans-serif;
+font-size: 1.2rem;
+color: white;
+cursor: pointer;
+transition: all 0.2s;
+width: 100%;
+letter-spacing: 2px;
+position: relative;
+overflow: hidden;
+}
+
+.btn-primary::after {
+content: ‘’;
+position: absolute;
+inset: 0;
+background: rgba(255,255,255,0.1);
+opacity: 0;
+transition: opacity 0.2s;
+}
+
+.btn-primary:hover::after { opacity: 1; }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(124,58,237,0.4); }
+.btn-primary:active { transform: translateY(0); }
+
+/* Result screen */
+.result-grid {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 12px;
+margin: 24px 0;
+}
+
+.result-item {
+background: var(–surface);
+border-radius: 12px;
+padding: 14px;
+text-align: center;
+}
+
+.result-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px; color: var(–muted); margin-bottom: 4px; }
+.result-val { font-family: ‘Dela Gothic One’, sans-serif; font-size: 1.8rem; }
+
+/* Flash effects */
+.flash-correct {
+animation: flashGreen 0.3s ease;
+}
+
+.flash-wrong {
+animation: flashRed 0.3s ease;
+}
+
+@keyframes flashGreen {
+0%, 100% { box-shadow: 0 0 40px rgba(124,58,237,0.1); }
+50% { box-shadow: 0 0 60px rgba(52,211,153,0.4); }
+}
+
+@keyframes flashRed {
+0%, 100% { box-shadow: 0 0 40px rgba(124,58,237,0.1); }
+50% { box-shadow: 0 0 60px rgba(248,113,113,0.4); }
+}
+
+/* Category badges */
+.cat-badge {
+display: inline-block;
+font-size: 0.65rem;
+text-transform: uppercase;
+letter-spacing: 2px;
+padding: 4px 10px;
+border-radius: 20px;
+background: rgba(124,58,237,0.2);
+border: 1px solid rgba(124,58,237,0.4);
+color: var(–primary);
+margin-bottom: 16px;
+}
+
+/* Combo display */
+.combo {
+position: fixed;
+top: 50%;
+left: 50%;
+transform: translate(-50%, -50%);
+font-family: ‘Dela Gothic One’, sans-serif;
+font-size: 3rem;
+color: var(–yellow);
+pointer-events: none;
+z-index: 50;
+opacity: 0;
+text-shadow: 0 0 30px var(–yellow);
+}
+
+.combo.show {
+animation: comboAnim 0.8s ease forwards;
+}
+
+@keyframes comboAnim {
+0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+40% { opacity: 1; transform: translate(-50%, -60%) scale(1.2); }
+100% { opacity: 0; transform: translate(-50%, -80%) scale(1); }
+}
+
+/* ===== LOADING SCREEN ===== */
+#loading-screen {
+position: fixed;
+inset: 0;
+background: var(–bg);
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+z-index: 200;
+transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+
+#loading-screen.fade-out {
+opacity: 0;
+visibility: hidden;
+}
+
+.loading-logo {
+font-family: ‘Dela Gothic One’, sans-serif;
+font-size: clamp(2.5rem, 8vw, 5rem);
+background: linear-gradient(135deg, var(–cyan), var(–primary), var(–accent));
+-webkit-background-clip: text;
+-webkit-text-fill-color: transparent;
+background-clip: text;
+background-size: 300%;
+animation: shimmer 2s infinite linear;
+letter-spacing: -2px;
+margin-bottom: 8px;
+}
+
+.loading-sub {
+color: var(–muted);
+font-size: 0.8rem;
+letter-spacing: 4px;
+text-transform: uppercase;
+margin-bottom: 48px;
+animation: fadeInUp 0.6s ease 0.2s both;
+}
+
+@keyframes fadeInUp {
+from { opacity: 0; transform: translateY(10px); }
+to { opacity: 1; transform: translateY(0); }
+}
+
+/* Spinner ring */
+.loading-spinner {
+position: relative;
+width: 64px;
+height: 64px;
+margin-bottom: 24px;
+}
+
+.spinner-ring {
+position: absolute;
+inset: 0;
+border-radius: 50%;
+border: 3px solid transparent;
+}
+
+.spinner-ring:nth-child(1) {
+border-top-color: var(–cyan);
+animation: spin 1s linear infinite;
+}
+
+.spinner-ring:nth-child(2) {
+inset: 6px;
+border-right-color: var(–primary);
+animation: spin 0.8s linear infinite reverse;
+}
+
+.spinner-ring:nth-child(3) {
+inset: 14px;
+border-bottom-color: var(–accent);
+animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+to { transform: rotate(360deg); }
+}
+
+/* Progress bar loading */
+.loading-bar-wrap {
+width: min(320px, 80vw);
+height: 4px;
+background: rgba(255,255,255,0.05);
+border-radius: 2px;
+overflow: hidden;
+margin-bottom: 16px;
+}
+
+.loading-bar-fill {
+height: 100%;
+background: linear-gradient(90deg, var(–primary), var(–accent), var(–cyan));
+background-size: 200%;
+border-radius: 2px;
+width: 0%;
+transition: width 0.1s ease;
+animation: shimmer 1.5s infinite linear;
+}
+
+.loading-status {
+color: var(–muted);
+font-size: 0.75rem;
+letter-spacing: 2px;
+min-height: 20px;
+text-align: center;
+}
+
+/* Particles */
+.load-particles {
+position: absolute;
+inset: 0;
+overflow: hidden;
+pointer-events: none;
+}
+
+.load-particle {
+position: absolute;
+width: 2px;
+height: 2px;
+border-radius: 50%;
+background: var(–primary);
+animation: particleFloat linear infinite;
+opacity: 0;
+}
+
+@keyframes particleFloat {
+0%   { transform: translateY(100vh) translateX(0); opacity: 0; }
+10%  { opacity: 0.8; }
+90%  { opacity: 0.6; }
+100% { transform: translateY(-10vh) translateX(30px); opacity: 0; }
+}
+
+/* ===== CHEAT CODE (スタート画面内) ===== */
+.cheat-section { margin-top: 20px; }
+
+.cheat-reveal-btn {
+background: none;
+border: 1px dashed rgba(255,255,255,0.12);
+border-radius: 10px;
+color: var(–muted);
+font-family: ‘M PLUS Rounded 1c’, sans-serif;
+font-size: 0.78rem;
+letter-spacing: 1px;
+padding: 10px 20px;
+cursor: pointer;
+width: 100%;
+transition: all 0.2s;
+}
+.cheat-reveal-btn:hover, .cheat-reveal-btn.active {
+border-color: rgba(124,58,237,0.5);
+color: var(–primary);
+background: rgba(124,58,237,0.05);
+}
+
+.cheat-dropdown {
+max-height: 0;
+overflow: hidden;
+transition: max-height 0.35s cubic-bezier(0.4,0,0.2,1), opacity 0.3s ease;
+opacity: 0;
+}
+.cheat-dropdown.open { max-height: 200px; opacity: 1; }
+
+.cheat-input-row { display: flex; gap: 8px; margin-top: 12px; }
+
+#cheat-input {
+flex: 1;
+background: var(–bg);
+border: 1px solid rgba(255,255,255,0.08);
+border-radius: 10px;
+padding: 11px 16px;
+color: var(–text);
+font-family: ‘Dela Gothic One’, sans-serif;
+font-size: 0.9rem;
+letter-spacing: 3px;
+outline: none;
+transition: border-color 0.2s, box-shadow 0.2s;
+}
+#cheat-input::placeholder { font-family: ‘M PLUS Rounded 1c’, sans-serif; font-size: 0.78rem; letter-spacing: 1px; color: var(–muted); }
+#cheat-input:focus { border-color: var(–primary); box-shadow: 0 0 14px rgba(124,58,237,0.25); }
+#cheat-input.error { border-color: var(–wrong); box-shadow: 0 0 12px rgba(248,113,113,0.3); animation: cheatShake 0.3s ease; }
+
+@keyframes cheatShake {
+0%,100% { transform: translateX(0); }
+25% { transform: translateX(-6px); }
+75% { transform: translateX(6px); }
+}
+
+.cheat-go-btn {
+width: 44px; border-radius: 10px;
+background: linear-gradient(135deg, var(–primary), var(–accent));
+border: none; color: white; font-size: 1.1rem; cursor: pointer;
+flex-shrink: 0; transition: all 0.2s;
+}
+.cheat-go-btn:hover { transform: scale(1.08); box-shadow: 0 0 16px rgba(124,58,237,0.5); }
+
+.cheat-feedback { margin-top: 8px; font-size: 0.78rem; letter-spacing: 1px; min-height: 20px; text-align: center; }
+.cheat-feedback.success { color: var(–correct); }
+.cheat-feedback.fail    { color: var(–wrong); }
+
+.active-cheats { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+
+.active-cheat-tag {
+font-size: 0.65rem; letter-spacing: 1px; padding: 4px 10px;
+border-radius: 20px; font-weight: 700;
+animation: tagPop 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes tagPop { from { transform:scale(0);opacity:0; } to { transform:scale(1);opacity:1; } }
+
+/* Cheat screen flash */
+.cheat-flash { position: fixed; inset: 0; pointer-events: none; z-index: 150; opacity: 0; }
+.cheat-flash.gold  { background: radial-gradient(ellipse at center, rgba(251,191,36,0.3) 0%, transparent 65%);  animation: cheatFlashAnim 0.7s ease forwards; }
+.cheat-flash.green { background: radial-gradient(ellipse at center, rgba(52,211,153,0.3) 0%, transparent 65%);  animation: cheatFlashAnim 0.7s ease forwards; }
+.cheat-flash.cyan  { background: radial-gradient(ellipse at center, rgba(34,211,238,0.3) 0%, transparent 65%);  animation: cheatFlashAnim 0.7s ease forwards; }
+@keyframes cheatFlashAnim { 0%{opacity:0;} 25%{opacity:1;} 100%{opacity:0;} }
+
+/* Key hints */
+.key-hint {
+text-align: center;
+color: var(–muted);
+font-size: 0.75rem;
+margin-top: 16px;
+letter-spacing: 1px;
+}
+
+kbd {
+background: var(–surface);
+border: 1px solid rgba(255,255,255,0.15);
+border-radius: 5px;
+padding: 2px 8px;
+font-family: monospace;
+font-size: 0.75rem;
+}
+</style>
+
+</head>
+<body>
+
+<!-- Loading Screen -->
+
+<div id="loading-screen">
+  <div class="load-particles" id="load-particles"></div>
+  <div class="loading-logo">れおAI ⌨️</div>
+  <div class="loading-sub">AI Typing Game</div>
+  <div class="loading-spinner">
+    <div class="spinner-ring"></div>
+    <div class="spinner-ring"></div>
+    <div class="spinner-ring"></div>
+  </div>
+  <div class="loading-bar-wrap">
+    <div class="loading-bar-fill" id="loading-bar"></div>
+  </div>
+  <div class="loading-status" id="loading-status">システム起動中...</div>
+</div>
+
+<div class="cheat-flash" id="cheat-flash"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- Start Screen -->
+
+<div class="screen" id="start-screen">
+  <div class="screen-card">
+    <div class="screen-title">れおAI⌨️</div>
+    <p class="screen-desc">AIと一緒にタイピングスキルを上げよう！<br>難易度を選んでスタート！</p>
+
+```
+<div class="diff-grid">
+  <button class="diff-btn active" data-diff="easy" onclick="setDiff('easy', this)">
+    <span class="diff-icon">🌱</span>かんたん<br><small style="color:var(--muted);font-weight:400">ひらがな</small>
+  </button>
+  <button class="diff-btn" data-diff="normal" onclick="setDiff('normal', this)">
+    <span class="diff-icon">⚡</span>ふつう<br><small style="color:var(--muted);font-weight:400">カタカナ込み</small>
+  </button>
+  <button class="diff-btn" data-diff="hard" onclick="setDiff('hard', this)">
+    <span class="diff-icon">🔥</span>むずかしい<br><small style="color:var(--muted);font-weight:400">長文あり</small>
+  </button>
+</div>
+
+<button class="btn-primary" onclick="startGame()">スタート！</button>
+
+<!-- Hidden code section -->
+<div class="cheat-section" id="cheat-section">
+  <button class="cheat-reveal-btn" onclick="toggleCheatBox()" id="cheat-reveal-btn">
+    🔐 隠しコードを入力する
+  </button>
+  <div class="cheat-dropdown" id="cheat-dropdown">
+    <div class="cheat-input-row">
+      <input type="text" id="cheat-input" placeholder="コードを入力..." autocomplete="off" spellcheck="false" maxlength="20">
+      <button class="cheat-go-btn" onclick="submitCheat()">→</button>
+    </div>
+    <div class="cheat-feedback" id="cheat-feedback"></div>
+    <div class="active-cheats" id="active-cheats"></div>
+  </div>
+</div>
+```
+
+  </div>
+</div>
+
+<!-- Result Screen -->
+
+<div class="screen hidden" id="result-screen">
+  <div class="screen-card">
+    <div class="screen-title" id="result-title">結果発表！🎉</div>
+    <div class="result-grid">
+      <div class="result-item">
+        <div class="result-label">スコア</div>
+        <div class="result-val" style="color:var(--yellow)" id="r-score">0</div>
+      </div>
+      <div class="result-item">
+        <div class="result-label">WPM</div>
+        <div class="result-val" style="color:var(--accent)" id="r-wpm">0</div>
+      </div>
+      <div class="result-item">
+        <div class="result-label">正解数</div>
+        <div class="result-val" style="color:var(--correct)" id="r-correct">0</div>
+      </div>
+      <div class="result-item">
+        <div class="result-label">ミス</div>
+        <div class="result-val" style="color:var(--wrong)" id="r-miss">0</div>
+      </div>
+    </div>
+    <div id="r-rank" style="font-size:2rem;margin-bottom:16px;"></div>
+    <button class="btn-primary" onclick="showStart()">もう一度！</button>
+  </div>
+</div>
+
+<!-- Combo -->
+
+<div class="combo" id="combo-el"></div>
+
+<!-- Main Game -->
+
+<header>
+  <div class="logo">れおAI タイピング</div>
+  <div class="subtitle">AI Typing Game</div>
+</header>
+
+<div class="stats">
+  <div class="stat-box">
+    <div class="stat-label">タイム</div>
+    <div class="stat-value" id="timer-val">60</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-label">スコア</div>
+    <div class="stat-value" id="score-val">0</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-label">ミス</div>
+    <div class="stat-value" id="miss-val">0</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-label">WPM</div>
+    <div class="stat-value" id="wpm-val">0</div>
+  </div>
+</div>
+
+<div class="game-area">
+  <div class="word-card" id="word-card">
+    <div class="cat-badge" id="category-badge">カテゴリー</div>
+    <div class="japanese-word" id="jp-word">———</div>
+    <div class="romaji-hint" id="romaji-hint">romaji</div>
+    <div class="typing-display" id="typing-display">スタートしてね！</div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+  <div class="key-hint">クリックしてタイピング開始 | <kbd>Enter</kbd> でスキップ</div>
+</div>
+
+<input type="text" id="type-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+
+<script>
+// ===== LOADING SCREEN =====
+(function() {
+  const steps = [
+    { pct: 15, msg: 'システム起動中...' },
+    { pct: 35, msg: 'ワードデータ読み込み中...' },
+    { pct: 55, msg: 'AIエンジン初期化中...' },
+    { pct: 75, msg: 'グラフィック設定中...' },
+    { pct: 92, msg: 'ほぼ完了...' },
+    { pct: 100, msg: 'ゲームスタート準備完了！' },
+  ];
+
+  // Generate particles
+  const pc = document.getElementById('load-particles');
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement('div');
+    p.className = 'load-particle';
+    const colors = ['var(--primary)', 'var(--accent)', 'var(--cyan)', 'var(--yellow)'];
+    p.style.cssText = `
+      left: ${Math.random() * 100}%;
+      background: ${colors[Math.floor(Math.random() * colors.length)]};
+      animation-duration: ${2 + Math.random() * 4}s;
+      animation-delay: ${Math.random() * 3}s;
+      width: ${1 + Math.random() * 3}px;
+      height: ${1 + Math.random() * 3}px;
+    `;
+    pc.appendChild(p);
+  }
+
+  const bar = document.getElementById('loading-bar');
+  const status = document.getElementById('loading-status');
+  let idx = 0;
+
+  function nextStep() {
+    if (idx >= steps.length) {
+      setTimeout(() => {
+        document.getElementById('loading-screen').classList.add('fade-out');
+        setTimeout(() => {
+          document.getElementById('loading-screen').style.display = 'none';
+        }, 650);
+      }, 300);
+      return;
+    }
+    const step = steps[idx++];
+    bar.style.width = step.pct + '%';
+    status.textContent = step.msg;
+    const delay = idx === steps.length ? 400 : 200 + Math.random() * 300;
+    setTimeout(nextStep, delay);
+  }
+
+  // Wait for fonts then start
+  document.fonts.ready.then(() => {
+    setTimeout(nextStep, 300);
+  });
+})();
+
+// ===== WORD DATABASE =====
+const words = {
+  easy: [
+    { jp: 'ねこ', romaji: 'neko', cat: 'どうぶつ' },
+    { jp: 'いぬ', romaji: 'inu', cat: 'どうぶつ' },
+    { jp: 'さくら', romaji: 'sakura', cat: 'しぜん' },
+    { jp: 'はな', romaji: 'hana', cat: 'しぜん' },
+    { jp: 'あおい', romaji: 'aoi', cat: 'いろ' },
+    { jp: 'あか', romaji: 'aka', cat: 'いろ' },
+    { jp: 'しろ', romaji: 'shiro', cat: 'いろ' },
+    { jp: 'くろ', romaji: 'kuro', cat: 'いろ' },
+    { jp: 'みず', romaji: 'mizu', cat: 'しぜん' },
+    { jp: 'そら', romaji: 'sora', cat: 'しぜん' },
+    { jp: 'ひかり', romaji: 'hikari', cat: 'しぜん' },
+    { jp: 'かぜ', romaji: 'kaze', cat: 'しぜん' },
+    { jp: 'ほし', romaji: 'hoshi', cat: 'うちゅう' },
+    { jp: 'つき', romaji: 'tsuki', cat: 'うちゅう' },
+    { jp: 'たいよう', romaji: 'taiyou', cat: 'うちゅう' },
+    { jp: 'やま', romaji: 'yama', cat: 'しぜん' },
+    { jp: 'うみ', romaji: 'umi', cat: 'しぜん' },
+    { jp: 'かわ', romaji: 'kawa', cat: 'しぜん' },
+    { jp: 'もり', romaji: 'mori', cat: 'しぜん' },
+    { jp: 'くも', romaji: 'kumo', cat: 'しぜん' },
+    { jp: 'あめ', romaji: 'ame', cat: 'しぜん' },
+    { jp: 'ゆき', romaji: 'yuki', cat: 'しぜん' },
+    { jp: 'きせつ', romaji: 'kisetsu', cat: 'しぜん' },
+  ],
+  normal: [
+    { jp: 'パソコン', romaji: 'pasokon', cat: 'テクノロジー' },
+    { jp: 'インターネット', romaji: 'intaanetto', cat: 'テクノロジー' },
+    { jp: 'スマートフォン', romaji: 'sumaatofon', cat: 'テクノロジー' },
+    { jp: 'プログラム', romaji: 'puroguramu', cat: 'テクノロジー' },
+    { jp: 'データ', romaji: 'deeta', cat: 'テクノロジー' },
+    { jp: 'ゲーム', romaji: 'geemu', cat: 'エンタメ' },
+    { jp: 'アニメ', romaji: 'anime', cat: 'エンタメ' },
+    { jp: 'マンガ', romaji: 'manga', cat: 'エンタメ' },
+    { jp: 'ミュージック', romaji: 'myuujikku', cat: 'エンタメ' },
+    { jp: 'レストラン', romaji: 'resutoran', cat: 'フード' },
+    { jp: 'チョコレート', romaji: 'chokoreeto', cat: 'フード' },
+    { jp: 'ラーメン', romaji: 'raamen', cat: 'フード' },
+    { jp: 'コーヒー', romaji: 'koohii', cat: 'フード' },
+    { jp: 'ハンバーガー', romaji: 'hanbaagaa', cat: 'フード' },
+    { jp: 'ファッション', romaji: 'fasshon', cat: 'ライフ' },
+    { jp: 'トレーニング', romaji: 'toreening', cat: 'スポーツ' },
+    { jp: 'バスケットボール', romaji: 'basukettbooru', cat: 'スポーツ' },
+    { jp: 'サッカー', romaji: 'sakkaa', cat: 'スポーツ' },
+    { jp: 'テニス', romaji: 'tenisu', cat: 'スポーツ' },
+    { jp: 'カメラ', romaji: 'kamera', cat: 'テクノロジー' },
+    { jp: 'ロボット', romaji: 'robotto', cat: 'テクノロジー' },
+  ],
+  hard: [
+    { jp: '人工知能', romaji: 'jinkouchinou', cat: 'テクノロジー' },
+    { jp: '宇宙探査', romaji: 'uchuutansa', cat: 'サイエンス' },
+    { jp: '量子コンピュータ', romaji: 'ryoushikonpyuuta', cat: 'サイエンス' },
+    { jp: 'プログラミング言語', romaji: 'puroguramingugengo', cat: 'テクノロジー' },
+    { jp: '機械学習', romaji: 'kikaigakushuu', cat: 'AI' },
+    { jp: 'ディープラーニング', romaji: 'diipuraaningu', cat: 'AI' },
+    { jp: 'ブロックチェーン', romaji: 'burokkucheen', cat: 'テクノロジー' },
+    { jp: 'クラウドサービス', romaji: 'kuraudosaabiisu', cat: 'テクノロジー' },
+    { jp: 'サイバーセキュリティ', romaji: 'saibaasequrity', cat: 'テクノロジー' },
+    { jp: '持続可能なエネルギー', romaji: 'jizokukanounanaenerugii', cat: 'かんきょう' },
+    { jp: '国際的な協力', romaji: 'kokusaitenakyouryoku', cat: 'せかい' },
+    { jp: 'デジタル変革', romaji: 'dejitaruhenkaku', cat: 'テクノロジー' },
+    { jp: '仮想現実技術', romaji: 'kasougenjitsugijutsu', cat: 'テクノロジー' },
+    { jp: '生体認証システム', romaji: 'seitaininshousisutemu', cat: 'テクノロジー' },
+    { jp: '自然言語処理', romaji: 'shizengengosyori', cat: 'AI' },
+  ]
+};
+
+// ===== STATE =====
+let state = {
+  difficulty: 'easy',
+  currentWord: null,
+  typed: '',
+  score: 0,
+  misses: 0,
+  correct: 0,
+  timeLeft: 60,
+  running: false,
+  timer: null,
+  startTime: null,
+  totalChars: 0,
+  combo: 0,
+  usedWords: new Set()
+};
+
+// ===== DIFFICULTY =====
+function setDiff(diff, btn) {
+  state.difficulty = diff;
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ===== START =====
+function startGame() {
+  document.getElementById('start-screen').classList.add('hidden');
+  state.score = 0;
+  state.misses = 0;
+  state.correct = 0;
+  state.timeLeft = 60;
+  state.running = true;
+  state.startTime = Date.now();
+  state.totalChars = 0;
+  state.combo = 0;
+  state.usedWords = new Set();
+  
+  updateStats();
+  nextWord();
+  
+  document.getElementById('type-input').focus();
+  
+  state.timer = setInterval(() => {
+    state.timeLeft--;
+    document.getElementById('timer-val').textContent = state.timeLeft;
+    if (state.timeLeft <= 10) {
+      document.getElementById('timer-val').style.color = 'var(--wrong)';
+    }
+    if (state.timeLeft <= 0) {
+      endGame();
+    }
+  }, 1000);
+}
+
+// ===== NEXT WORD =====
+function nextWord() {
+  const pool = words[state.difficulty];
+  let available = pool.filter(w => !state.usedWords.has(w.jp));
+  if (available.length === 0) {
+    state.usedWords.clear();
+    available = pool;
+  }
+  state.currentWord = available[Math.floor(Math.random() * available.length)];
+  state.usedWords.add(state.currentWord.jp);
+  state.typed = '';
+  
+  document.getElementById('jp-word').textContent = state.currentWord.jp;
+  document.getElementById('romaji-hint').textContent = state.currentWord.romaji;
+  document.getElementById('category-badge').textContent = state.currentWord.cat;
+  document.getElementById('type-input').value = '';
+  
+  renderTyping();
+  updateProgress();
+}
+
+// ===== RENDER TYPING =====
+function renderTyping() {
+  const target = state.currentWord.romaji;
+  const typed = state.typed;
+  const display = document.getElementById('typing-display');
+  
+  let html = '';
+  for (let i = 0; i < target.length; i++) {
+    let cls = 'pending';
+    if (i < typed.length) {
+      cls = typed[i] === target[i] ? 'correct' : 'wrong';
+    } else if (i === typed.length) {
+      cls = 'cursor';
+    }
+    html += `<span class="char ${cls}">${target[i]}</span>`;
+  }
+  display.innerHTML = html;
+}
+
+// ===== INPUT HANDLER =====
+document.getElementById('type-input').addEventListener('input', (e) => {
+  if (!state.running) return;
+  
+  const target = state.currentWord.romaji;
+
+  // ⌨️ autoType チート：何打っても正しい文字を1つ進める
+  if (cheats.autoType) {
+    const nextLen = Math.min(state.typed.length + 1, target.length);
+    state.typed = target.slice(0, nextLen);
+    e.target.value = state.typed;
+    renderTyping();
+    updateProgress();
+    updateWPM();
+    if (state.typed === target) {
+      const points = calcPoints();
+      state.score += points;
+      state.correct++;
+      state.totalChars += target.length;
+      state.combo++;
+      document.getElementById('score-val').textContent = state.score;
+      flashCard('correct');
+      if (state.combo >= 3) showCombo(state.combo);
+      setTimeout(nextWord, 100);
+    }
+    return;
+  }
+
+  const val = e.target.value.toLowerCase();
+  
+  // Validate each character
+  let valid = true;
+  for (let i = 0; i < val.length; i++) {
+    if (val[i] !== target[i]) {
+      valid = false;
+      break;
+    }
+  }
+  
+  if (!valid) {
+    if (cheats.invincible) {
+      // 無敵モード：ミスを無視して元に戻す
+      e.target.value = state.typed;
+      return;
+    }
+    // Wrong char
+    state.misses++;
+    state.combo = 0;
+    document.getElementById('miss-val').textContent = state.misses;
+    document.getElementById('type-input').value = state.typed;
+    flashCard('wrong');
+    return;
+  }
+  
+  state.typed = val;
+  renderTyping();
+  updateProgress();
+  updateWPM();
+  
+  if (val === target) {
+    // Word complete!
+    const points = calcPoints();
+    state.score += points;
+    state.correct++;
+    state.totalChars += target.length;
+    state.combo++;
+    
+    document.getElementById('score-val').textContent = state.score;
+    flashCard('correct');
+    
+    if (state.combo >= 3) {
+      showCombo(state.combo);
+    }
+    
+    setTimeout(nextWord, 100);
+  }
+});
+
+document.getElementById('type-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && state.running) {
+    nextWord();
+  }
+});
+
+// ===== POINTS =====
+function calcPoints() {
+  const base = state.currentWord.romaji.length * 10;
+  const timeBonus = Math.floor(state.timeLeft / 10);
+  const comboBonus = state.combo * 5;
+  const total = base + timeBonus + comboBonus;
+  return cheats.scoreUp ? total * 2 : total;
+}
+
+// ===== FLASH =====
+function flashCard(type) {
+  const card = document.getElementById('word-card');
+  card.classList.remove('flash-correct', 'flash-wrong');
+  void card.offsetWidth;
+  card.classList.add(type === 'correct' ? 'flash-correct' : 'flash-wrong');
+}
+
+// ===== PROGRESS =====
+function updateProgress() {
+  const pct = (state.typed.length / state.currentWord.romaji.length) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+// ===== WPM =====
+function updateWPM() {
+  const elapsed = (Date.now() - state.startTime) / 1000 / 60;
+  if (elapsed > 0) {
+    const wpm = Math.round((state.totalChars / 5) / elapsed);
+    document.getElementById('wpm-val').textContent = wpm;
+  }
+}
+
+// ===== STATS =====
+function updateStats() {
+  document.getElementById('timer-val').textContent = state.timeLeft;
+  document.getElementById('score-val').textContent = state.score;
+  document.getElementById('miss-val').textContent = state.misses;
+  document.getElementById('wpm-val').textContent = 0;
+}
+
+// ===== COMBO =====
+function showCombo(n) {
+  const el = document.getElementById('combo-el');
+  el.textContent = `${n} COMBO! 🔥`;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+}
+
+// ===== END GAME =====
+function endGame() {
+  clearInterval(state.timer);
+  state.running = false;
+  
+  const elapsed = (Date.now() - state.startTime) / 1000 / 60;
+  const wpm = elapsed > 0 ? Math.round((state.totalChars / 5) / elapsed) : 0;
+  
+  document.getElementById('r-score').textContent = state.score;
+  document.getElementById('r-wpm').textContent = wpm;
+  document.getElementById('r-correct').textContent = state.correct;
+  document.getElementById('r-miss').textContent = state.misses;
+  
+  let rank, title;
+  if (state.score >= 3000) { rank = '🏆 S'; title = '神タイピスト！'; }
+  else if (state.score >= 2000) { rank = '🥇 A'; title = '素晴らしい！'; }
+  else if (state.score >= 1000) { rank = '🥈 B'; title = 'なかなかいいね！'; }
+  else if (state.score >= 500) { rank = '🥉 C'; title = 'もう少し！'; }
+  else { rank = '⚡ D'; title = '練習あるのみ！'; }
+  
+  document.getElementById('r-rank').textContent = rank;
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-screen').classList.remove('hidden');
+}
+
+// ===== SHOW START =====
+function showStart() {
+  document.getElementById('result-screen').classList.add('hidden');
+  document.getElementById('start-screen').classList.remove('hidden');
+  document.getElementById('timer-val').style.color = 'var(--cyan)';
+  document.getElementById('jp-word').textContent = '———';
+  document.getElementById('romaji-hint').textContent = '';
+  document.getElementById('typing-display').textContent = 'スタートしてね！';
+  document.getElementById('progress-fill').style.width = '0%';
+  document.getElementById('score-val').textContent = '0';
+  document.getElementById('miss-val').textContent = '0';
+  document.getElementById('wpm-val').textContent = '0';
+  document.getElementById('timer-val').textContent = '60';
+}
+
+// ===== CHEAT CODES =====
+const cheats = { scoreUp: false, invincible: false, autoType: false };
+
+// コード一覧
+const CHEAT_CODES = {
+  'REOAI999': { type: 'score',    label: '💰 スコア×2',        color: '#fbbf24', flash: 'gold'  },
+  'GODMODE':  { type: 'invincible', label: '🛡️ 無敵モード',   color: '#34d399', flash: 'green' },
+  'TYPEGOD':  { type: 'autoType', label: '⌨️ 何打っても正解', color: '#a78bfa', flash: 'cyan'  },
+  'ALLCLEAR': { type: 'both',     label: '⚡ 全部ON',          color: '#f472b6', flash: 'cyan'  },
+  'RESET':    { type: 'reset',    label: '🔄 リセット',        color: '#f87171', flash: 'gold'  },
+};
+
+function toggleCheatBox() {
+  const dd = document.getElementById('cheat-dropdown');
+  const btn = document.getElementById('cheat-reveal-btn');
+  const isOpen = dd.classList.toggle('open');
+  btn.classList.toggle('active', isOpen);
+  if (isOpen) setTimeout(() => document.getElementById('cheat-input').focus(), 200);
+}
+
+function submitCheat() {
+  const input    = document.getElementById('cheat-input');
+  const feedback = document.getElementById('cheat-feedback');
+  const flash    = document.getElementById('cheat-flash');
+  const code     = input.value.trim().toUpperCase();
+
+  input.classList.remove('error');
+
+  const entry = CHEAT_CODES[code];
+  if (!entry) {
+    feedback.textContent = '❌ コードが違います...';
+    feedback.className = 'cheat-feedback fail';
+    input.classList.add('error');
+    setTimeout(() => input.classList.remove('error'), 400);
+    input.value = '';
+    return;
+  }
+
+  // Apply cheat
+  if (entry.type === 'reset') {
+    cheats.scoreUp = false;
+    cheats.invincible = false;
+    cheats.autoType = false;
+  } else if (entry.type === 'score') {
+    cheats.scoreUp = true;
+  } else if (entry.type === 'invincible') {
+    cheats.invincible = true;
+  } else if (entry.type === 'autoType') {
+    cheats.autoType = true;
+  } else if (entry.type === 'both') {
+    cheats.scoreUp = true;
+    cheats.invincible = true;
+  }
+
+  feedback.textContent = `✅ ${entry.label} 有効！`;
+  feedback.className = 'cheat-feedback success';
+
+  // Screen flash
+  flash.className = 'cheat-flash ' + entry.flash;
+  setTimeout(() => flash.className = 'cheat-flash', 800);
+
+  updateCheatTags();
+  input.value = '';
+}
+
+function updateCheatTags() {
+  const container = document.getElementById('active-cheats');
+  container.innerHTML = '';
+  const active = [
+    cheats.scoreUp    && { label: '💰 スコア×2',        color: '#fbbf24' },
+    cheats.invincible && { label: '🛡️ 無敵',            color: '#34d399' },
+    cheats.autoType   && { label: '⌨️ 何打っても正解',  color: '#a78bfa' },
+  ].filter(Boolean);
+
+  active.forEach(({ label, color }) => {
+    const t = document.createElement('span');
+    t.className = 'active-cheat-tag';
+    t.style.cssText = `background:${color}22;border:1px solid ${color}66;color:${color}`;
+    t.textContent = label;
+    container.appendChild(t);
+  });
+}
+
+// Cheat input: Enter to submit, stop propagation
+document.getElementById('cheat-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitCheat();
+  e.stopPropagation();
+});
+document.getElementById('cheat-input').addEventListener('click', e => e.stopPropagation());
+
+// ===== CLICK ANYWHERE TO FOCUS (game input) =====
+document.addEventListener('click', () => {
+  if (state.running) document.getElementById('type-input').focus();
+
+});
+</script>
+
+</body>
+</html>
